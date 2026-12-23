@@ -1,0 +1,11 @@
+{
+  "name": "DOT AI ",
+  "description": "Fast AI assistant with live voice, camera vision, web search, voice dictation, and multimodal chat featuring a friendly robot companion.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

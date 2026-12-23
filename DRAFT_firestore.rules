@@ -1,0 +1,162 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints (called on both create and update) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'provider', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phoneNumber', 'photoURL', 'provider', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.provider in ['google.com', 'phone', 'facebook.com', 'other']
+        && isValidOptionalString(data, 'email', 150)
+        && isValidOptionalString(data, 'phoneNumber', 30)
+        && isValidOptionalString(data, 'photoURL', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'pinned', 'messageCount', 'lastPreview', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'pinned', 'messageCount', 'lastPreview', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1 && data.title.size() <= 80
+        && data.pinned is bool
+        && data.messageCount is int
+        && data.messageCount >= 0 && data.messageCount <= 10000
+        && data.lastPreview is string
+        && data.lastPreview.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'role', 'content', 'modelLabel', 'createdAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.role in ['user', 'assistant']
+        && data.content is string
+        && data.content.size() <= 20000
+        && isValidOptionalString(data, 'modelLabel', 40)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Private User Profiles (strict PII isolation) ---
+    // Note: Supports Google, Phone OTP, and Facebook auth (email_verified is not set on Phone auth tokens).
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phoneNumber', 'photoURL', 'provider', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- User Conversations ---
+      match /conversations/{convId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(convId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(convId)
+          && isValidConversation(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(convId)
+          && isValidConversation(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pinned', 'messageCount', 'lastPreview', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(convId);
+
+        // --- Conversation Messages (Master Gate checks parent conversation ownership) ---
+        match /messages/{messageId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(convId)
+            && isValidId(messageId)
+            && get(/databases/$(database)/documents/users/$(userId)/conversations/$(convId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(convId)
+            && isValidId(messageId)
+            && isValidChatMessage(incoming(), userId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/conversations/$(convId))
+            && get(/databases/$(database)/documents/users/$(userId)/conversations/$(convId)).data.ownerId == request.auth.uid;
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(convId)
+            && isValidId(messageId)
+            && isValidChatMessage(incoming(), userId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'modelLabel'])
+            && get(/databases/$(database)/documents/users/$(userId)/conversations/$(convId)).data.ownerId == request.auth.uid;
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(convId)
+            && isValidId(messageId)
+            && get(/databases/$(database)/documents/users/$(userId)/conversations/$(convId)).data.ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

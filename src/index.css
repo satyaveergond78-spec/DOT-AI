@@ -1,0 +1,216 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    overscroll-behavior-y: none;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Luminous white-to-sky-blue bottom glow inspired by the reference UI */
+.nova-ambient-bg {
+  background:
+    radial-gradient(110% 58% at 50% 106%, rgba(125, 206, 255, 0.72) 0%, rgba(176, 226, 255, 0.42) 34%, rgba(225, 243, 255, 0.14) 62%, rgba(255, 255, 255, 0) 84%),
+    radial-gradient(60% 45% at 15% 98%, rgba(96, 189, 255, 0.34) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(60% 45% at 85% 98%, rgba(140, 214, 255, 0.38) 0%, rgba(255, 255, 255, 0) 70%),
+    #ffffff;
+}
+
+.dark .nova-ambient-bg {
+  background:
+    radial-gradient(110% 58% at 50% 106%, rgba(14, 116, 184, 0.42) 0%, rgba(15, 76, 129, 0.24) 36%, rgba(15, 23, 42, 0.08) 65%, rgba(9, 13, 22, 0) 86%),
+    radial-gradient(60% 45% at 15% 98%, rgba(14, 165, 233, 0.18) 0%, rgba(9, 13, 22, 0) 70%),
+    radial-gradient(60% 45% at 85% 98%, rgba(56, 189, 248, 0.16) 0%, rgba(9, 13, 22, 0) 70%),
+    #090d16;
+}
+
+.nova-live-bg {
+  background:
+    radial-gradient(90% 65% at 50% 44%, rgba(125, 211, 252, 0.42) 0%, rgba(186, 230, 253, 0.2) 45%, rgba(255, 255, 255, 0) 76%),
+    radial-gradient(120% 60% at 50% 105%, rgba(56, 189, 248, 0.56) 0%, rgba(186, 230, 253, 0.25) 48%, rgba(255, 255, 255, 0) 85%),
+    #f8fcff;
+}
+
+.dark .nova-live-bg {
+  background:
+    radial-gradient(90% 65% at 50% 44%, rgba(14, 165, 233, 0.26) 0%, rgba(14, 116, 184, 0.14) 45%, rgba(9, 13, 22, 0) 76%),
+    radial-gradient(120% 60% at 50% 105%, rgba(2, 132, 199, 0.38) 0%, rgba(15, 23, 42, 0.2) 50%, rgba(9, 13, 22, 0) 85%),
+    #060a12;
+}
+
+@keyframes nova-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-nova-float {
+  animation: nova-float 4.2s ease-in-out infinite;
+}
+
+@keyframes nova-robot-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  45% {
+    transform: rotate(190deg) scale(1.1) translateY(-10px);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.animate-nova-robot-spin {
+  animation: nova-robot-spin 0.58s cubic-bezier(0.34, 1.32, 0.64, 1) 1 forwards;
+  transform-origin: center center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nova-float,
+  .animate-nova-robot-spin {
+    animation: none;
+  }
+}
+
+@keyframes nova-halo {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.animate-nova-halo {
+  animation: nova-halo 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes nova-eq {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-nova-eq {
+  animation: nova-eq 0.9s ease-in-out infinite;
+}
+
+/* Custom thin scrollbars */
+.nova-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.nova-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.nova-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.22);
+  border-radius: 9999px;
+}
+.nova-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.38);
+}
+
+/* Clean Markdown typography */
+.nova-prose {
+  font-size: 0.96rem;
+  line-height: 1.65;
+  word-wrap: break-word;
+}
+.nova-prose p {
+  margin-bottom: 0.75rem;
+}
+.nova-prose p:last-child {
+  margin-bottom: 0;
+}
+.nova-prose ul,
+.nova-prose ol {
+  margin: 0.5rem 0 0.85rem 1.35rem;
+}
+.nova-prose ul {
+  list-style-type: disc;
+}
+.nova-prose ol {
+  list-style-type: decimal;
+}
+.nova-prose li {
+  margin-bottom: 0.3rem;
+}
+.nova-prose h1,
+.nova-prose h2,
+.nova-prose h3,
+.nova-prose h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin-top: 1.15rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.35;
+}
+.nova-prose h1 { font-size: 1.3rem; }
+.nova-prose h2 { font-size: 1.15rem; }
+.nova-prose h3 { font-size: 1.02rem; }
+.nova-prose blockquote {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.75rem;
+  background: rgba(14, 165, 233, 0.08);
+}
+.dark .nova-prose blockquote {
+  background: rgba(56, 189, 248, 0.1);
+}
+.nova-prose a {
+  color: #0284c7;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dark .nova-prose a {
+  color: #38bdf8;
+}
+.nova-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.88rem;
+  display: block;
+  overflow-x: auto;
+}
+.nova-prose th,
+.nova-prose td {
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  padding: 0.45rem 0.7rem;
+  text-align: left;
+}
+.nova-prose th {
+  background: rgba(241, 245, 249, 0.7);
+  font-weight: 600;
+}
+.dark .nova-prose th {
+  background: rgba(30, 41, 59, 0.7);
+}
+.nova-prose hr {
+  border: 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  margin: 1rem 0;
+}
